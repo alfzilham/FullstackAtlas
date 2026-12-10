@@ -4,7 +4,7 @@
 
 **Choose the right technology for the right problem.**
 
-FullstackAtlas is a static, Indonesian-language research explorer for fullstack technology decisions. It presents source-backed records extracted from the supplied 10 December 2026 report and preserves the full original text for audit. The [GitHub Pages address](https://alfzilham.github.io/FullstackAtlas/) is the intended deployment target.
+FullstackAtlas is a static, Indonesian-language research explorer for fullstack technology decisions. It presents source-backed records extracted from the supplied 10 December 2026 report and preserves the full original text for audit. The site is live on [GitHub Pages](https://alfzilham.github.io/FullstackAtlas/).
 
 ## Current coverage
 
@@ -30,9 +30,11 @@ These are captures of the running local app after implementation.
 
 ![Mobile overview](docs/screenshots/overview-mobile.png)
 
+[Custom dropdown](docs/screenshots/custom-dropdown.png) · [Custom search modal](docs/screenshots/custom-modal.png)
+
 ## Stack and architecture
 
-React, TypeScript, Vite, React Router HashRouter, Tailwind CSS, ECharts, Fuse.js, Zod, Lucide React, and CSS design tokens. ECharts and the full source report load in separate bundles. Plus Jakarta Sans and JetBrains Mono are self-hosted. The app is static and uses localStorage for personal selections. A Python standard-library importer creates JSON and a portable XLSX workbook from the TXT source. `openpyxl` is optional and used automatically when installed.
+React, TypeScript, Vite, React Router HashRouter, Tailwind CSS, ECharts, Fuse.js, Zod, Radix Select, Lucide React, and CSS design tokens. ECharts and the full source report load in separate bundles. Plus Jakarta Sans and JetBrains Mono are self-hosted. The app is static and uses localStorage for personal selections. A Python standard-library importer creates JSON and a portable XLSX workbook from the TXT source. `openpyxl` is optional and used automatically when installed.
 
 ```
 research/*.txt or generated *.xlsx → scripts/import_research.py
