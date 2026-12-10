@@ -47,6 +47,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AtlasSelect } from "./components/AtlasSelect";
 import data from "./data/research.json";
 import { parseStored } from "./lib/storage";
 import { stackMarkdown, validStackIds } from "./lib/stack";
@@ -247,6 +248,24 @@ function Empty({ title, detail }: { title: string; detail: string }) {
       <CircleHelp size={28} />
       <h3>{title}</h3>
       <p>{detail}</p>
+    </div>
+  );
+}
+function SourceDisclosure({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const contentId = React.useId();
+  return (
+    <div className="source-disclosure">
+      <button
+        className="source-disclosure-trigger"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen(!open)}
+      >
+        Baca solusi dari laporan
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open && <p id={contentId}>{text}</p>}
     </div>
   );
 }
@@ -737,20 +756,23 @@ function Encyclopedia() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <label className="select-wrap">
+        <div className="select-wrap">
           <Filter size={17} />
-          <select
-            aria-label="Filter kategori teknologi"
+          <AtlasSelect
+            ariaLabel="Filter kategori teknologi"
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          >
-            <option>Semua</option>
-            {[...new Set(technologies.map((t) => t.category))].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-          <ChevronDown size={15} />
-        </label>
+            onValueChange={setCategory}
+            placeholder="Semua"
+            className="filter-select"
+            options={[
+              { value: "Semua", label: "Semua" },
+              ...[...new Set(technologies.map((t) => t.category))].map((c) => ({
+                value: c,
+                label: c,
+              })),
+            ]}
+          />
+        </div>
         <div className="segmented">
           <button
             className={view === "grid" ? "selected" : ""}
@@ -994,24 +1016,19 @@ function Comparison() {
         <label className="select-label" htmlFor="compare-select">
           Tambah teknologi
         </label>
-        <select
+        <AtlasSelect
           id="compare-select"
-          className="wide-select"
+          ariaLabel="Tambah teknologi untuk perbandingan"
           value=""
-          onChange={(e) => {
-            if (e.target.value && selectedRef.current.length < 3)
-              setSelected([...selectedRef.current, e.target.value]);
+          onValueChange={(value) => {
+            if (selectedRef.current.length < 3)
+              setSelected([...selectedRef.current, value]);
           }}
-        >
-          <option value="">Pilih profil...</option>
-          {technologies
+          placeholder="Pilih profil..."
+          options={technologies
             .filter((t) => !selected.includes(t.id))
-            .map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} · {t.category}
-              </option>
-            ))}
-        </select>
+            .map((t) => ({ value: t.id, label: `${t.name} · ${t.category}` }))}
+        />
         <div className="chips">
           {items.map((t) => (
             <button
@@ -1150,20 +1167,20 @@ function CompatibilityPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <label className="select-wrap">
+        <div className="select-wrap">
           <Filter size={17} />
-          <select
-            aria-label="Filter klasifikasi kompatibilitas"
+          <AtlasSelect
+            ariaLabel="Filter klasifikasi kompatibilitas"
             value={classification}
-            onChange={(e) => setClassification(e.target.value)}
-          >
-            <option>Semua</option>
-            {types.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-          <ChevronDown size={15} />
-        </label>
+            onValueChange={setClassification}
+            placeholder="Semua"
+            className="filter-select"
+            options={[
+              { value: "Semua", label: "Semua" },
+              ...types.map((type) => ({ value: type, label: type })),
+            ]}
+          />
+        </div>
       </div>
       <div className="compat-list">
         {filtered.map((c) => (
@@ -1238,18 +1255,17 @@ function CostsPage() {
           <label className="select-label" htmlFor="cost-scenario">
             Skala proyek
           </label>
-          <select
-            className="wide-select"
+          <AtlasSelect
             id="cost-scenario"
+            ariaLabel="Skala proyek"
             value={scenarioId}
-            onChange={(event) => setScenarioId(event.target.value)}
-          >
-            {costs.map((cost) => (
-              <option key={cost.id} value={cost.id}>
-                {cost.scenario}
-              </option>
-            ))}
-          </select>
+            onValueChange={setScenarioId}
+            placeholder="Pilih skala proyek..."
+            options={costs.map((cost) => ({
+              value: cost.id,
+              label: cost.scenario,
+            }))}
+          />
           <div className="cost-items">
             {breakdown.map((item) => (
               <label key={item.id} className="cost-item">
@@ -1515,10 +1531,7 @@ function Finder() {
               </span>
               <h3>{c.title}</h3>
               <p>{c.problem}</p>
-              <details>
-                <summary>Baca solusi dari laporan</summary>
-                <p>{splitEvidence(c.solution)}</p>
-              </details>
+              <SourceDisclosure text={splitEvidence(c.solution)} />
             </Card>
           ))}
           {!matches.length && (
@@ -1588,23 +1601,19 @@ function Builder() {
           <label className="select-label" htmlFor="builder-select">
             Tambah profil
           </label>
-          <select
+          <AtlasSelect
             id="builder-select"
-            className="wide-select"
+            ariaLabel="Tambah profil ke stack"
             value=""
-            onChange={(e) => {
-              if (e.target.value) updateChosen([...chosen, e.target.value]);
-            }}
-          >
-            <option value="">Pilih teknologi...</option>
-            {technologies
+            onValueChange={(value) => updateChosen([...chosen, value])}
+            placeholder="Pilih teknologi..."
+            options={technologies
               .filter((t) => !chosen.includes(t.id))
-              .map((t) => (
-                <option value={t.id} key={t.id}>
-                  {t.name} · {t.category}
-                </option>
-              ))}
-          </select>
+              .map((t) => ({
+                value: t.id,
+                label: `${t.name} · ${t.category}`,
+              }))}
+          />
           <div className="builder-items">
             {selected.map((t) => (
               <div key={t.id}>
@@ -1794,25 +1803,23 @@ function StackComparison() {
       <Card>
         <div className="stack-select-grid">
           {[0, 1].map((index) => (
-            <label className="select-label" key={index}>
-              Stack {index + 1}
-              <select
-                className="wide-select"
+            <div className="select-label" key={index}>
+              <span>Stack {index + 1}</span>
+              <AtlasSelect
+                ariaLabel={`Stack ${index + 1}`}
                 value={selected[index] || ""}
-                onChange={(event) => {
+                onValueChange={(value) => {
                   const next = [...selected];
-                  next[index] = event.target.value;
+                  next[index] = value;
                   setSelected(next.slice(0, 2));
                 }}
-              >
-                <option value="">Pilih stack...</option>
-                {options.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                placeholder="Pilih stack..."
+                options={options.map((item) => ({
+                  value: item.key,
+                  label: item.label,
+                }))}
+              />
+            </div>
           ))}
         </div>
       </Card>
@@ -2189,21 +2196,17 @@ function References() {
         <label className="select-label" htmlFor="research-section">
           Pilih bagian
         </label>
-        <select
+        <AtlasSelect
           id="research-section"
-          className="wide-select"
+          ariaLabel="Pilih bagian laporan"
           value={selectedSection?.id || ""}
-          onChange={(event) =>
-            setParams(event.target.value ? { section: event.target.value } : {})
-          }
-        >
-          <option value="">Pilih bagian...</option>
-          {sections.map((section) => (
-            <option key={section.id} value={section.id}>
-              {section.id} · {section.title}
-            </option>
-          ))}
-        </select>
+          onValueChange={(value) => setParams({ section: value })}
+          placeholder="Pilih bagian..."
+          options={sections.map((section) => ({
+            value: section.id,
+            label: `${section.id} · ${section.title}`,
+          }))}
+        />
         {selectedSection && (
           <article className="research-section-text">
             <h3>{selectedSection.title}</h3>
