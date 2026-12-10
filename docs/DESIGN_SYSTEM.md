@@ -1,0 +1,3 @@
+# Design system
+
+The supplied mark and lockup are used without recoloring. The dark sidebar is `#121212` in both modes. Light surfaces use `#FAFAFA` and `#FFFFFF`; dark surfaces use `#09090B` and `#151515`. Brand accent is `#FFB800`, with `#FF8A00` for warmer details. Tokens live in `src/style.css`, with Tailwind CSS available for utilities. The category chart uses ECharts with source-backed counts. The main font is Plus Jakarta Sans with a system fallback; identifiers use JetBrains Mono. Layouts collapse from three columns to two and one at tablet and mobile widths. Keyboard focus rings, labeled controls, and escape handling are included. Formal accessibility audit remains pending.

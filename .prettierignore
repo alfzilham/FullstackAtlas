@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+src/data/research.json
+docs/IMPORT_REPORT.json
+research/
+public/branding/
+dist/
+node_modules/
+.pnpm-store/

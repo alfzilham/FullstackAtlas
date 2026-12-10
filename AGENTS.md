@@ -1,0 +1,3 @@
+# FullstackAtlas contributor instructions
+
+Use the official spelling FullstackAtlas. The application is a static React, TypeScript, and Vite site for GitHub Pages under `/FullstackAtlas/`; keep hash routing. Keep the sidebar charcoal and preserve supplied branding geometry and colors. Interface copy is Indonesian; technical documentation and source code are English. The TXT research report is the primary source. Do not invent statistics, compatibility, benchmark comparability, citations, or prices. Preserve original IDs and evidence. Run import validation and typecheck before a production build. Do not push, deploy, or choose a software license without the owner's authorization.

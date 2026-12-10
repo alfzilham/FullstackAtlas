@@ -1,0 +1,17 @@
+{
+  "sourceSha256": "15bd5e7da3253c513bf96303d9c6ecf45edcd345c4b7f620fee10a81f9bf4ec9",
+  "sourceType": "TXT",
+  "worksheetCount": 10,
+  "structuredTechnologies": 21,
+  "structuredCategories": 2,
+  "benchmarkGroups": 7,
+  "projectCases": 28,
+  "compatibilityPairs": 13,
+  "costScenarios": 6,
+  "costComponents": 42,
+  "roadmapPhases": 4,
+  "duplicateStructuredIds": 0,
+  "sourceUrlsInTxt": 0,
+  "workbookGenerated": true,
+  "limitations": "Profil terstruktur hanya baris ber-ID eksplisit; riset lain tersedia sebagai teks asli. Klaim dalam laporan belum diverifikasi independen."
+}
