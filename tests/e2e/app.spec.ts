@@ -58,8 +58,14 @@ test("comparison URL, saved selection, and global search work", async ({
   page,
 }) => {
   await page.goto("#/perbandingan");
-  await page.getByLabel("Tambah teknologi").selectOption("FE-003");
-  await page.getByLabel("Tambah teknologi").selectOption("FE-001");
+  await page
+    .getByRole("combobox", { name: "Tambah teknologi untuk perbandingan" })
+    .click();
+  await page.getByRole("option", { name: /^Astro ·/ }).click();
+  await page
+    .getByRole("combobox", { name: "Tambah teknologi untuk perbandingan" })
+    .click();
+  await page.getByRole("option", { name: /^React ·/ }).click();
   await expect(page).toHaveURL(/#\/perbandingan\?ids=FE-003%2CFE-001/);
   await page.getByRole("button", { name: "Simpan perbandingan" }).click();
   await page.getByRole("link", { name: "Tersimpan" }).click();
@@ -84,14 +90,18 @@ test("stack builder, stack comparison, and local workspace work", async ({
   page,
 }) => {
   await page.goto("#/builder");
-  await page.getByLabel("Tambah profil").selectOption("FE-003");
-  await page.getByLabel("Tambah profil").selectOption("FE-001");
+  await page.getByRole("combobox", { name: "Tambah profil ke stack" }).click();
+  await page.getByRole("option", { name: /^Astro ·/ }).click();
+  await page.getByRole("combobox", { name: "Tambah profil ke stack" }).click();
+  await page.getByRole("option", { name: /^React ·/ }).click();
   await expect(page).toHaveURL(/#\/builder\?ids=FE-003%2CFE-001/);
   await page.getByLabel("Nama stack").fill("Portal uji");
   await page.getByRole("button", { name: "Simpan stack" }).click();
   await page.getByRole("link", { name: "Bandingkan stack" }).click();
-  await page.getByLabel("Stack 1").selectOption("saved:0");
-  await page.getByLabel("Stack 2").selectOption("case:CASE-012");
+  await page.getByRole("combobox", { name: "Stack 1" }).click();
+  await page.getByRole("option", { name: "Portal uji" }).click();
+  await page.getByRole("combobox", { name: "Stack 2" }).click();
+  await page.getByRole("option", { name: /CASE-012 ·/ }).click();
   await expect(page.getByRole("heading", { name: "Portal uji" })).toBeVisible();
   await expect(page.getByText("STACK-012")).toBeVisible();
   await page.getByRole("link", { name: "Tersimpan" }).click();
@@ -109,7 +119,8 @@ test("stack builder, stack comparison, and local workspace work", async ({
 
 test("research sections provide a shareable source view", async ({ page }) => {
   await page.goto("#/referensi");
-  await page.getByLabel("Pilih bagian").selectOption("SECTION-005");
+  await page.getByRole("combobox", { name: "Pilih bagian laporan" }).click();
+  await page.getByRole("option", { name: /SECTION-005 ·/ }).click();
   await expect(page).toHaveURL(/#\/referensi\?section=SECTION-005/);
   await expect(
     page.getByRole("heading", { name: "Data dan ORM" }),
@@ -117,4 +128,31 @@ test("research sections provide a shareable source view", async ({ page }) => {
   await expect(
     page.getByText("5. Lapisan Data", { exact: false }),
   ).toBeVisible();
+});
+
+test("custom dropdown and source disclosure support keyboard use", async ({
+  page,
+}) => {
+  await page.goto("#/teknologi");
+  const category = page.getByRole("combobox", {
+    name: "Filter kategori teknologi",
+  });
+  await category.focus();
+  await category.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(category).toBeFocused();
+  await category.press("Enter");
+  await page.getByRole("option", { name: "Frontend" }).click();
+  await expect(category).toContainText("Frontend");
+
+  await page.goto("#/finder");
+  await page.getByLabel("Apa yang sedang Anda bangun?").fill("SaaS");
+  const disclosure = page
+    .getByRole("button", { name: "Baca solusi dari laporan" })
+    .first();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
 });
