@@ -23,7 +23,10 @@ export function TechnologyDistribution({
       const muted = style.getPropertyValue("--muted").trim();
       const border = style.getPropertyValue("--border").trim();
       chart.setOption({
-        animationDuration: 350,
+        animationDuration: window.matchMedia("(prefers-reduced-motion: reduce)")
+          .matches
+          ? 0
+          : 350,
         grid: { left: 145, right: 38, top: 14, bottom: 18 },
         xAxis: {
           type: "value",
@@ -41,7 +44,7 @@ export function TechnologyDistribution({
           axisTick: { show: false },
           axisLabel: {
             color: muted,
-            fontFamily: "Plus Jakarta Sans",
+            fontFamily: "Plus Jakarta Sans Variable",
             fontSize: 11,
           },
         },
@@ -66,7 +69,7 @@ export function TechnologyDistribution({
               show: true,
               position: "right",
               color: muted,
-              fontFamily: "Plus Jakarta Sans",
+              fontFamily: "Plus Jakarta Sans Variable",
               fontWeight: 700,
             },
             backgroundStyle: { color: border },

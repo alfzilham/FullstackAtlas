@@ -14,7 +14,7 @@ test("dashboard, search, detail, and bookmark work", async ({ page }) => {
   await page.getByRole("link", { name: "Baca profil" }).click();
   await expect(page.getByText("FE-003", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "Tersimpan" }).click();
-  await expect(page.getByRole("link", { name: "Astro" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Astro" }).first()).toBeVisible();
 });
 
 test("source-backed compatibility, costs, and case detail work", async ({
@@ -67,9 +67,7 @@ test("comparison URL, saved selection, and global search work", async ({
   await expect(
     page.getByRole("heading", { name: "Bandingkan teknologi" }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: /Cari teknologi, kasus, benchmark/ })
-    .click();
+  await page.getByRole("button", { name: "Buka pencarian global" }).click();
   await page
     .getByPlaceholder("Cari teknologi atau halaman...")
     .fill("CASE-012");
@@ -79,5 +77,44 @@ test("comparison URL, saved selection, and global search work", async ({
     .click();
   await expect(
     page.getByRole("dialog", { name: "Skenario Multi-Tenant Enterprise SaaS" }),
+  ).toBeVisible();
+});
+
+test("stack builder, stack comparison, and local workspace work", async ({
+  page,
+}) => {
+  await page.goto("#/builder");
+  await page.getByLabel("Tambah profil").selectOption("FE-003");
+  await page.getByLabel("Tambah profil").selectOption("FE-001");
+  await expect(page).toHaveURL(/#\/builder\?ids=FE-003%2CFE-001/);
+  await page.getByLabel("Nama stack").fill("Portal uji");
+  await page.getByRole("button", { name: "Simpan stack" }).click();
+  await page.getByRole("link", { name: "Bandingkan stack" }).click();
+  await page.getByLabel("Stack 1").selectOption("saved:0");
+  await page.getByLabel("Stack 2").selectOption("case:CASE-012");
+  await expect(page.getByRole("heading", { name: "Portal uji" })).toBeVisible();
+  await expect(page.getByText("STACK-012")).toBeVisible();
+  await page.getByRole("link", { name: "Tersimpan" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor data pribadi" }).click();
+  await expect((await download).suggestedFilename()).toBe(
+    "fullstackatlas-workspace.json",
+  );
+  await page.getByRole("button", { name: "Hapus semua data lokal" }).click();
+  await page
+    .getByRole("button", { name: "Ya, hapus semua data lokal" })
+    .click();
+  await expect(page.getByText("Belum ada stack tersimpan.")).toBeVisible();
+});
+
+test("research sections provide a shareable source view", async ({ page }) => {
+  await page.goto("#/referensi");
+  await page.getByLabel("Pilih bagian").selectOption("SECTION-005");
+  await expect(page).toHaveURL(/#\/referensi\?section=SECTION-005/);
+  await expect(
+    page.getByRole("heading", { name: "Data dan ORM" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("5. Lapisan Data", { exact: false }),
   ).toBeVisible();
 });

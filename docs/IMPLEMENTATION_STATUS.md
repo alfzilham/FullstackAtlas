@@ -1,20 +1,23 @@
 # Implementation status — 10 December 2026
 
-## Completed locally
+## Release scope
 
-- Inspected official logo assets and copied the mark, lockup, and favicon.
-- Preserved the original TXT in `research/`.
-- Built a deterministic TXT-to-JSON/XLSX pipeline for 21 technology profiles, 7 benchmark groups, 28 project cases, 13 compatibility pairs, 6 cost scenarios with 42 components, and 4 roadmap phases.
-- Implemented a static React UI for overview, encyclopedia, detail, comparison, benchmark viewing, compatibility, source-based cost component calculation, architecture text, case matrix, text-based stack finder, stack selection, saved items, roadmap progress, source reference, and methodology.
-- Added light and dark themes, responsive navigation, global search, shareable and saved comparisons, local persistence, and a source-backed ECharts category chart.
-- `pnpm build` passed, including importer validation and TypeScript checking. `pnpm lint`, `pnpm format:check`, and `pnpm test` passed (4 unit tests). `pnpm test:e2e` passed 4 browser tests in Microsoft Edge. Desktop and 390px mobile layouts were visually reviewed; screenshots are in `docs/screenshots/`.
-- Initialized the local Git repository and configured the named GitHub repository as `origin`. No commit or push has been made.
+The owner accepted a release limited to the evidence available in the supplied TXT. FullstackAtlas exposes unsupported data as unknown and does not invent source URLs, technology profiles, benchmark comparability, compatibility, unit prices, or exchange rates.
 
-## Not yet complete
+## Implemented and verified locally
 
-- Research prose beyond the ID-bearing rows has not been normalized into dedicated datasets.
-- Source URLs, complete technology coverage, usage-sensitive vendor cost calculation, advanced recommendation scoring, virtualized table, and all requested analytics are not implemented. Compatibility, architecture, and roadmap views only cover explicit source excerpts.
-- `openpyxl` could not be installed in the sandbox; the importer uses a portable standard-library XLSX fallback.
-- Formal accessibility audit, performance measurements, broader E2E coverage, and deployment are pending.
+- Official mark, lockup, and favicon, with a charcoal sidebar and responsive light and dark layouts.
+- Deterministic TXT import and round-trip reading of the generated XLSX. The workbook has 11 sheets. The full report is partitioned into 12 source sections without losing characters.
+- 21 technology profiles, 7 benchmark groups, 13 explicit compatibility records, 28 project cases and linked stack IDs, 6 cost scenarios with 42 components, and 4 roadmap phases.
+- Encyclopedia, profile detail, technology comparison, benchmark and compatibility views, source cost component calculator, architecture excerpt, case matrix, text-based stack finder, stack builder, stack comparison, roadmap, references, methodology, and personal workspace.
+- Fuzzy search, shareable URLs, local saving, recent profile history, JSON/Markdown exports, local data export and clearing, keyboard dialogs, reduced-motion support, and self-hosted fonts.
+- `pnpm build` passed with import validation, TypeScript checking, and Zod dataset tests. `pnpm lint`, `pnpm format:check`, and 9 unit tests passed. The built site passed 23 Edge browser tests, including automated WCAG checks on 15 routes and a 390px dark-mode view. `pnpm audit --audit-level high` reported no known vulnerabilities.
+- Release version 1.0.0 is recorded in `package.json` and `CHANGELOG.md`; remote publication and deployment require separate verification.
 
-Update this file with observed validation results only.
+## Evidence limits and remaining checks
+
+- The TXT has no explicit source URLs. Narrative sections beyond the 21 ID-bearing profiles are readable and shareable, but not all are normalized as technology records.
+- Cost scenarios are source assumptions, not a live vendor price calculator. The report lacks unit price and tier data needed to safely model arbitrary usage.
+- Benchmark groups do not supply enough uniform conditions for cross-group rankings. Compatibility of an entire custom stack is not established by the 13 pair records.
+- Filters requiring absent license, maintenance, version, hardware, or source fields are not shown. The 21-row table is not virtualized because it is small; virtualization is not a current user-facing capability.
+- A local cold-load performance sample measured 1,692 ms LCP on a throttled 390px viewport; see `docs/TESTING.md`. Field Core Web Vitals, independent verification of research claims, remote CI, GitHub Pages deployment, and release verification remain pending.

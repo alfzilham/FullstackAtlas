@@ -4,14 +4,17 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import re
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "research" / "Ensiklopedia Teknologi Fullstack.txt"
 OUT = ROOT / "src" / "data" / "research.json"
+SOURCE_OUT = ROOT / "src" / "data" / "source-report.json"
 REPORT = ROOT / "docs" / "IMPORT_REPORT.json"
 LANG_NAMES = ["JavaScript", "TypeScript", "Python", "Rust", "Go", "PHP", "Java", "C#", "Kotlin", "C / C++", "Elixir", "Ruby / Swift / Dart / Zig / Scala / Lua"]
 FE_NAMES = ["React", "Next.js", "Astro", "Vue.js & Nuxt", "Svelte & SvelteKit", "SolidJS & SolidStart", "Angular", "HTMX / Alpine.js / Lit / Vanilla JS", "Qwik / React Router 7 / TanStack Start"]
@@ -33,6 +36,62 @@ COST_SCENARIOS = ["Prototype (Hobby)", "MVP (1K–5K MAU)", "Small Prod (10K–2
                   "Growing (50K–150K MAU)", "High-Traffic (500K–2M MAU)", "Enterprise (>2M MAU, Multi-Region)"]
 COST_COMPONENTS = ["Hosting & Compute", "Database", "Caching, Queue & Search", "Object Storage & CDN",
                    "Auth & Security/Email", "AI API / GPU Inference", "Observability"]
+SECTION_ANCHORS = [
+    ("Ringkasan dan metodologi", "1. Ringkasan Eksekutif"),
+    ("Bahasa dan runtime", "2. Fondasi Inti"),
+    ("Frontend dan rendering", "3. Lapisan Frontend"),
+    ("Backend dan layanan", "4. Lapisan Backend"),
+    ("Data dan ORM", "5. Lapisan Data"),
+    ("AI dan observabilitas", "6. Ekosistem AI Engineering"),
+    ("Arsitektur, benchmark, biaya, kompatibilitas", "7. Pola Arsitektur"),
+    ("Kombinasi lintas ekosistem", "8. Analisis Kombinasi"),
+    ("Matriks masalah–solusi", "9. Matriks Masalah"),
+    ("Peta jalan belajar", "10. Peta Jalan Personalisasi"),
+    ("Audit kualitas data", "11. Audit Kualitas Data"),
+]
+
+
+def read_source(path: Path) -> str:
+    if path.suffix.lower() == ".txt":
+        return path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() != ".xlsx":
+        raise ValueError("Source must be a TXT file or a FullstackAtlas XLSX workbook")
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+          "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+    with ZipFile(path) as archive:
+        book = ET.fromstring(archive.read("xl/workbook.xml"))
+        source_sheet = next((sheet for sheet in book.findall("m:sheets/m:sheet", ns)
+                             if sheet.attrib.get("name") == "SOURCE REPORT"), None)
+        if source_sheet is None:
+            raise ValueError("XLSX source needs a SOURCE REPORT sheet with original TXT chunks")
+        relationship_id = source_sheet.attrib[f"{{{ns['r']}}}id"]
+        rels = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        target = next((rel.attrib["Target"] for rel in rels if rel.attrib.get("Id") == relationship_id), None)
+        if target is None:
+            raise ValueError("SOURCE REPORT sheet relationship is missing")
+        member = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
+        shared = []
+        if "xl/sharedStrings.xml" in archive.namelist():
+            strings = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+            shared = ["".join(node.itertext()) for node in strings.findall("m:si", ns)]
+        sheet = ET.fromstring(archive.read(member))
+        chunks = []
+        for row in sheet.findall("m:sheetData/m:row", ns):
+            if int(row.attrib.get("r", "0")) == 1:
+                continue
+            cell = next((item for item in row.findall("m:c", ns) if re.match(r"B\d+$", item.attrib.get("r", ""))), None)
+            if cell is None:
+                raise ValueError("SOURCE REPORT row is missing text in column B")
+            if cell.attrib.get("t") == "inlineStr":
+                value = "".join(cell.find("m:is", ns).itertext())
+            elif cell.attrib.get("t") == "s":
+                value = shared[int(cell.find("m:v", ns).text)]
+            else:
+                raise ValueError("SOURCE REPORT chunks must be text cells")
+            chunks.append(value)
+        if not chunks:
+            raise ValueError("SOURCE REPORT has no text chunks")
+        return "".join(chunks)
 
 
 def records(text: str, prefix: str, names: list[str], start: int, end: int, category: str) -> list[dict]:
@@ -53,6 +112,15 @@ def records(text: str, prefix: str, names: list[str], start: int, end: int, cate
 
 
 def parse(text: str) -> dict:
+    section_positions = [text.index(anchor) for _, anchor in SECTION_ANCHORS]
+    if section_positions != sorted(section_positions) or len(set(section_positions)) != len(section_positions):
+        raise ValueError("Research sections are missing or out of order")
+    sections = [{"id": "SECTION-000", "title": "Pengantar laporan", "start": 0,
+                 "end": section_positions[0], "text": text[:section_positions[0]], "source": "primary-report"}]
+    for i, ((title, _), start) in enumerate(zip(SECTION_ANCHORS, section_positions)):
+        end = section_positions[i + 1] if i + 1 < len(section_positions) else len(text)
+        sections.append({"id": f"SECTION-{i + 1:03}", "title": title, "start": start,
+                         "end": end, "text": text[start:end], "source": "primary-report"})
     langs = records(text, "LANG", LANG_NAMES, text.index("LANG-001JavaScript"), text.index("Runtimes: Node.js"), "Bahasa pemrograman")
     frontend = records(text, "FE", FE_NAMES, text.index("FE-001React"), text.index("Perbedaan antara kecepatan benchmark DOM"), "Frontend")
     bench_start = text.index("BENCH-001Hono")
@@ -136,6 +204,7 @@ def parse(text: str) -> dict:
             "technologies": langs + frontend, "benchmarks": benchmarks, "cases": cases,
             "compatibility": compatibility, "costs": costs, "costBreakdown": cost_breakdown,
             "architecture": architecture, "roadmap": roadmap,
+            "reportSections": sections,
             "report": text}
 
 
@@ -155,6 +224,7 @@ def workbook(data: dict, path: Path) -> bool:
             ("COST COMPONENTS", [["id", "scenarioId", "component", "monthlyUSD", "note", "type", "source"]] + [[x.get(k, "") for k in ["id", "scenarioId", "component", "monthlyUSD", "note", "type", "source"]] for x in data["costBreakdown"]]),
             ("ARCHITECTURE", [["evidence"], [data["architecture"]]]),
             ("ROADMAP", [["id", "evidence", "source"]] + [[x.get(k, "") for k in ["id", "evidence", "source"]] for x in data["roadmap"]]),
+            ("RESEARCH SECTIONS", [["id", "title", "start", "end", "text", "source"]] + [[x.get(k, "") for k in ["id", "title", "start", "end", "text", "source"]] for x in data["reportSections"]]),
             ("SOURCE REPORT", [["Chunk", "Original report text"]] + [[i // 30000 + 1, data["report"][i:i + 30000]] for i in range(0, len(data["report"]), 30000)]),
         ]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -169,7 +239,7 @@ def workbook(data: dict, path: Path) -> bool:
                     content = []
                     for ci, value in enumerate(row):
                         col = chr(65 + ci)
-                        if isinstance(value, int):
+                        if isinstance(value, (int, float)) and not isinstance(value, bool):
                             content.append(f'<c r="{col}{ri}"><v>{value}</v></c>')
                         else:
                             content.append(f'<c r="{col}{ri}" t="inlineStr"><is><t>{escape(str(value))}</t></is></c>')
@@ -191,6 +261,7 @@ def workbook(data: dict, path: Path) -> bool:
         ("COST COMPONENTS", data["costBreakdown"], ["id", "scenarioId", "component", "monthlyUSD", "note", "type", "source"]),
         ("ARCHITECTURE", [{"evidence": data["architecture"]}], ["evidence"]),
         ("ROADMAP", data["roadmap"], ["id", "evidence", "source"]),
+        ("RESEARCH SECTIONS", data["reportSections"], ["id", "title", "start", "end", "text", "source"]),
     ]:
         ws = wb.create_sheet(name)
         ws.append(columns)
@@ -214,7 +285,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.validate:
         data = json.loads(OUT.read_text(encoding="utf-8"))
-        source_text = args.source.read_text(encoding="utf-8-sig")
+        data.update(json.loads(SOURCE_OUT.read_text(encoding="utf-8")))
+        source_text = read_source(args.source)
         expected = {"technologies": 21, "benchmarks": 7, "cases": 28, "compatibility": 13,
                     "costs": 6, "costBreakdown": 42, "roadmap": 4}
         for key, count in expected.items():
@@ -238,15 +310,23 @@ def main() -> None:
                 raise ValueError(f"Cost component mismatch: {cost['id']}")
         if data["architecture"] not in source_text:
             raise ValueError("Architecture excerpt missing from source")
+        sections = data["reportSections"]
+        if len(sections) != 12 or "".join(item["text"] for item in sections) != source_text:
+            raise ValueError("Research section coverage differs from source")
+        if any(item["text"] != source_text[item["start"]:item["end"]] for item in sections):
+            raise ValueError("Research section offsets differ from source")
         with ZipFile(ROOT / "research" / "Fullstack_Tech_Stack_Research.xlsx") as archive:
             if archive.testzip() is not None:
                 raise ValueError("Generated workbook is corrupt")
         print("Validated source integrity, 21 technologies, 7 benchmark groups, 28 cases, 13 compatibility pairs, 6 cost scenarios, and workbook")
         return
-    text = args.source.read_text(encoding="utf-8-sig")
+    text = read_source(args.source)
     data = parse(text)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    structured = {key: value for key, value in data.items() if key not in {"report", "reportSections"}}
+    source_document = {key: data[key] for key in ("report", "reportSections")}
+    OUT.write_text(json.dumps(structured, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    SOURCE_OUT.write_text(json.dumps(source_document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     made_workbook = workbook(data, ROOT / "research" / "Fullstack_Tech_Stack_Research.xlsx")
     with ZipFile(ROOT / "research" / "Fullstack_Tech_Stack_Research.xlsx") as archive:
         worksheet_count = sum(name.startswith("xl/worksheets/sheet") and name.endswith(".xml") for name in archive.namelist())
@@ -256,6 +336,7 @@ def main() -> None:
                                   "structuredCategories": 2, "benchmarkGroups": 7, "projectCases": 28,
                                   "compatibilityPairs": 13, "costScenarios": 6, "costComponents": 42,
                                   "roadmapPhases": 4, "duplicateStructuredIds": 0, "sourceUrlsInTxt": len(re.findall(r"https?://", text)),
+                                  "sourceSections": len(data["reportSections"]),
                                   "workbookGenerated": made_workbook, "limitations": data["metadata"]["limitations"]}, indent=2) + "\n", encoding="utf-8")
     print(f"Imported {len(data['technologies'])} technologies, {len(data['benchmarks'])} benchmarks, {len(data['cases'])} cases, {len(data['compatibility'])} compatibility pairs, {len(data['costs'])} cost scenarios; workbook={made_workbook}")
 

@@ -31,4 +31,21 @@ describe("browser storage validation", () => {
       ),
     ).toEqual([["FE-001", "FE-002"]]);
   });
+
+  it("rejects oversized workspace data and invalid stack identifiers", () => {
+    expect(
+      parseStored(
+        "atlas-bookmarks",
+        JSON.stringify(Array(101).fill("FE-001")),
+        [] as string[],
+      ),
+    ).toEqual([]);
+    expect(
+      parseStored(
+        "atlas-stacks",
+        '[{"name":"Portal","ids":["unknown"]}]',
+        [] as { name: string; ids: string[] }[],
+      ),
+    ).toEqual([]);
+  });
 });

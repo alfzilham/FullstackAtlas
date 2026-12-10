@@ -1,3 +1,14 @@
 # Testing
 
-The importer has deterministic coverage assertions through `pnpm data:validate`. `pnpm build` runs validation and TypeScript checking before Vite. Vitest checks identifier coverage and evidence provenance. Playwright exercises search, detail, bookmark persistence, compatibility and cost views, comparison sharing and saving, case deep links, and mobile navigation in Microsoft Edge. Manual desktop and 390px mobile screenshots are in `docs/screenshots/`. Broader browser, responsive, and accessibility testing is still required.
+- `pnpm data:validate`: source hash, record IDs, evidence spans, case-to-stack links, cost sums, workbook integrity, and lossless section partitioning.
+- `pnpm test`: Zod schemas, source coverage, identifier relationships, storage validation, and shared stack parsing.
+- `pnpm test:e2e`: local Edge workflow and accessibility tests against the development server.
+- `pnpm build`: data validation, TypeScript, dataset schema tests, and Vite bundling.
+- `pnpm test:preview`: the same browser suite against the built site at `/FullstackAtlas/`.
+- `pnpm lint`, `pnpm format:check`, and `pnpm audit --audit-level high`: code style and known dependency vulnerabilities.
+
+The latest built-site run passed 23 browser tests, including automated WCAG checks on 15 routes, mobile dark mode, and keyboard focus restoration. Automated checks do not prove full WCAG conformance. Desktop and 390px mobile screenshots are in `docs/screenshots/`; independent assistive-technology and real-user performance checks remain open.
+
+## Local performance sample
+
+`pnpm measure:lab` measured a cold production-preview load in headless Edge on 10 December 2026. On an unthrottled 1280px desktop viewport, FCP and LCP were 556 ms and CLS was 0.0005. On a 390px viewport with simulated 1.6 Mbps download, 150 ms latency, and 4× CPU throttling, FCP and LCP were 1,692 ms, CLS was 0, and the largest sampled event duration was 144 ms. Approximately 414 KB was transferred in each view. These are local synthetic observations; the sampled event duration is not INP, and field Core Web Vitals remain unmeasured.

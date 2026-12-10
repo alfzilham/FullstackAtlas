@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 src/data/research.json
+src/data/source-report.json
 docs/IMPORT_REPORT.json
 research/
 public/branding/

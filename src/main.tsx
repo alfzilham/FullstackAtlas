@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/jetbrains-mono";
+import Fuse from "fuse.js";
+import { version as appVersion } from "../package.json";
 import { createRoot } from "react-dom/client";
 import {
   HashRouter,
@@ -45,6 +49,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import data from "./data/research.json";
 import { parseStored } from "./lib/storage";
+import { stackMarkdown, validStackIds } from "./lib/stack";
+import type { Research, SourceReport } from "./lib/researchSchema";
 const TechnologyDistribution = React.lazy(() =>
   import("./components/TechnologyDistribution").then((module) => ({
     default: module.TechnologyDistribution,
@@ -52,51 +58,39 @@ const TechnologyDistribution = React.lazy(() =>
 );
 import "./style.css";
 
-type Technology = {
-  id: string;
-  name: string;
-  category: string;
-  evidence: string;
-  source: string;
-};
-type Case = {
-  id: string;
-  title: string;
-  problem: string;
-  stackId: string;
-  solution: string;
-  source: string;
-};
-type Benchmark = { id: string; evidence: string; source: string };
-type Compatibility = {
-  id: string;
-  pair: string;
-  classification: string;
-  evidence: string;
-  source: string;
-};
-type Cost = {
-  id: string;
-  scenario: string;
-  monthlyUSD: number;
-  annualUSD: number;
-  type: string;
-  source: string;
-};
-type CostItem = {
-  id: string;
-  scenarioId: string;
-  component: string;
-  monthlyUSD: number;
-  note: string;
-  source: string;
-};
-const technologies = data.technologies as Technology[];
-const cases = data.cases as Case[];
-const benchmarks = data.benchmarks as Benchmark[];
-const compatibility = data.compatibility as Compatibility[];
-const costs = data.costs as Cost[];
-const costItems = data.costBreakdown as CostItem[];
+// The generated dataset is checked against the Zod schema before the static build.
+const research = data as Research;
+const technologies = research.technologies;
+const cases = research.cases;
+const benchmarks = research.benchmarks;
+const compatibility = research.compatibility;
+const costs = research.costs;
+const costItems = research.costBreakdown;
+const technologySearch = new Fuse(technologies, {
+  keys: ["name", "id", "evidence"],
+  threshold: 0.36,
+  ignoreLocation: true,
+});
+function findTechnologies(query: string) {
+  const exact = technologies.filter((item) =>
+    `${item.name} ${item.id} ${item.evidence}`
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return exact.length
+    ? exact
+    : technologySearch.search(query).map((result) => result.item);
+}
+const caseSearch = new Fuse(cases, {
+  keys: ["title", "id", "problem"],
+  threshold: 0.38,
+  ignoreLocation: true,
+});
+const benchmarkSearch = new Fuse(benchmarks, {
+  keys: ["id", "evidence"],
+  threshold: 0.36,
+  ignoreLocation: true,
+});
 const brand = `${import.meta.env.BASE_URL}branding/logo-mark.webp`;
 const sections: { label: string; items: [string, string, LucideIcon][] }[] = [
   {
@@ -123,6 +117,7 @@ const sections: { label: string; items: [string, string, LucideIcon][] }[] = [
     items: [
       ["/finder", "Pencari stack", Compass],
       ["/builder", "Penyusun stack", Layers3],
+      ["/banding-stack", "Bandingkan stack", GitCompareArrows],
       ["/tersimpan", "Tersimpan", Bookmark],
     ],
   },
@@ -152,6 +147,54 @@ function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
     }
   };
   return [value, update];
+}
+function useDialogFocus(
+  open: boolean,
+  ref: React.RefObject<HTMLDivElement | null>,
+  onClose: () => void,
+) {
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    const dialog = ref.current;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusable = () =>
+      [
+        ...dialog.querySelectorAll<HTMLElement>(
+          "button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])",
+        ),
+      ].filter(
+        (element) =>
+          !element.hasAttribute("disabled") &&
+          element.getClientRects().length > 0,
+      );
+    (focusable()[0] || dialog).focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    dialog.addEventListener("keydown", onKeyDown);
+    return () => {
+      dialog.removeEventListener("keydown", onKeyDown);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open, ref, onClose]);
 }
 function download(name: string, content: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -213,9 +256,15 @@ function Shell() {
   const navigate = useNavigate();
   const [mobile, setMobile] = useState(false);
   const [collapsed, setCollapsed] = useStored("atlas-sidebar", false);
-  const [dark, setDark] = useStored("atlas-dark", false);
+  const [dark, setDark] = useStored(
+    "atlas-dark",
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
   const [search, setSearch] = useState("");
   const [palette, setPalette] = useState(false);
+  const paletteRef = React.useRef<HTMLDivElement>(null);
+  const closePalette = React.useCallback(() => setPalette(false), []);
+  useDialogFocus(palette, paletteRef, closePalette);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
@@ -313,7 +362,11 @@ function Shell() {
             FullstackAtlas <ChevronRight size={14} /> <strong>{current}</strong>
           </div>
           <div className="top-actions">
-            <button className="search-trigger" onClick={() => setPalette(true)}>
+            <button
+              className="search-trigger"
+              aria-label="Buka pencarian global"
+              onClick={() => setPalette(true)}
+            >
               <Search size={17} />
               <span>Cari teknologi, kasus, benchmark...</span>
               <kbd>⌘ K</kbd>
@@ -346,6 +399,7 @@ function Shell() {
             <Route path="/referensi" element={<References />} />
             <Route path="/finder" element={<Finder />} />
             <Route path="/builder" element={<Builder />} />
+            <Route path="/banding-stack" element={<StackComparison />} />
             <Route path="/tersimpan" element={<Saved />} />
             <Route path="/roadmap" element={<Roadmap />} />
             <Route path="/metodologi" element={<Methodology />} />
@@ -368,12 +422,13 @@ function Shell() {
             role="dialog"
             aria-modal="true"
             aria-label="Pencarian global"
+            tabIndex={-1}
+            ref={paletteRef}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="palette-search">
               <Search size={20} />
               <input
-                autoFocus
                 placeholder="Cari teknologi atau halaman..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -402,12 +457,7 @@ function Shell() {
                     <ArrowRight size={15} />
                   </button>
                 ))}
-              {technologies
-                .filter((t) =>
-                  `${t.name} ${t.id}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
+              {(search.trim() ? findTechnologies(search) : technologies)
                 .slice(0, 7)
                 .map((t) => (
                   <button
@@ -425,12 +475,9 @@ function Shell() {
                   </button>
                 ))}
               {search.trim() &&
-                cases
-                  .filter((c) =>
-                    `${c.title} ${c.id}`
-                      .toLowerCase()
-                      .includes(search.toLowerCase()),
-                  )
+                caseSearch
+                  .search(search)
+                  .map((result) => result.item)
                   .slice(0, 4)
                   .map((c) => (
                     <button
@@ -448,12 +495,9 @@ function Shell() {
                     </button>
                   ))}
               {search.trim() &&
-                benchmarks
-                  .filter((b) =>
-                    `${b.id} ${b.evidence}`
-                      .toLowerCase()
-                      .includes(search.toLowerCase()),
-                  )
+                benchmarkSearch
+                  .search(search)
+                  .map((result) => result.item)
                   .slice(0, 3)
                   .map((b) => (
                     <button
@@ -577,6 +621,7 @@ function Overview() {
             fallback={
               <div
                 className="distribution-chart"
+                role="status"
                 aria-label="Memuat grafik distribusi"
               />
             }
@@ -661,14 +706,14 @@ function Encyclopedia() {
   const [category, setCategory] = useState("Semua");
   const [view, setView] = useState<"grid" | "table">("grid");
   const [bookmarks, setBookmarks] = useStored<string[]>("atlas-bookmarks", []);
+  const deferredQuery = React.useDeferredValue(query);
   const filtered = useMemo(
     () =>
-      technologies.filter(
-        (t) =>
-          (category === "Semua" || t.category === category) &&
-          `${t.name} ${t.evidence}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [query, category],
+      (deferredQuery.trim()
+        ? findTechnologies(deferredQuery)
+        : technologies
+      ).filter((t) => category === "Semua" || t.category === category),
+    [deferredQuery, category],
   );
   const toggle = (id: string) =>
     setBookmarks(
@@ -695,6 +740,7 @@ function Encyclopedia() {
         <label className="select-wrap">
           <Filter size={17} />
           <select
+            aria-label="Filter kategori teknologi"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
@@ -821,6 +867,24 @@ function TechnologyDetail() {
   const { id } = useParams();
   const t = technologies.find((x) => x.id === id);
   const [bookmarks, setBookmarks] = useStored<string[]>("atlas-bookmarks", []);
+  useEffect(() => {
+    if (!t) return;
+    try {
+      const previous = parseStored<string[]>(
+        "atlas-recent",
+        localStorage.getItem("atlas-recent"),
+        [],
+      );
+      localStorage.setItem(
+        "atlas-recent",
+        JSON.stringify(
+          [t.id, ...previous.filter((item) => item !== t.id)].slice(0, 10),
+        ),
+      );
+    } catch {
+      /* Reading history is optional when storage is unavailable. */
+    }
+  }, [t]);
   if (!t)
     return (
       <Empty
@@ -888,8 +952,14 @@ function Comparison() {
     .split(",")
     .filter((id) => technologies.some((t) => t.id === id))
     .slice(0, 3);
-  const setSelected = (ids: string[]) =>
+  const selectedRef = React.useRef(selected);
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
+  const setSelected = (ids: string[]) => {
+    selectedRef.current = ids;
     setParams(ids.length ? { ids: ids.join(",") } : {});
+  };
   const [savedComparisons, setSavedComparisons] = useStored<string[][]>(
     "atlas-comparisons",
     [],
@@ -929,8 +999,8 @@ function Comparison() {
           className="wide-select"
           value=""
           onChange={(e) => {
-            if (e.target.value && selected.length < 3)
-              setSelected([...selected, e.target.value]);
+            if (e.target.value && selectedRef.current.length < 3)
+              setSelected([...selectedRef.current, e.target.value]);
           }}
         >
           <option value="">Pilih profil...</option>
@@ -1083,6 +1153,7 @@ function CompatibilityPage() {
         <label className="select-wrap">
           <Filter size={17} />
           <select
+            aria-label="Filter klasifikasi kompatibilitas"
             value={classification}
             onChange={(e) => setClassification(e.target.value)}
           >
@@ -1310,6 +1381,9 @@ function Cases() {
   const [query, setQuery] = useState("");
   const [params, setParams] = useSearchParams();
   const chosen = cases.find((c) => c.id === params.get("case")) || null;
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const closeCase = React.useCallback(() => setParams({}), [setParams]);
+  useDialogFocus(Boolean(chosen), dialogRef, closeCase);
   const [saved, setSaved] = useStored<string[]>("atlas-saved-cases", []);
   const filtered = cases.filter((c) =>
     `${c.title} ${c.problem} ${c.solution}`
@@ -1363,6 +1437,8 @@ function Cases() {
             role="dialog"
             aria-modal="true"
             aria-label={`Skenario ${chosen.title}`}
+            tabIndex={-1}
+            ref={dialogRef}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1405,26 +1481,16 @@ function Cases() {
 
 function Finder() {
   const [query, setQuery] = useState("");
-  const matches = cases
-    .map((c) => ({
-      case: c,
-      score: query.trim()
-        ? query
-            .toLowerCase()
-            .split(/\s+/)
-            .filter((token) =>
-              `${c.title} ${c.problem}`.toLowerCase().includes(token),
-            ).length
-        : 0,
-    }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
+  const deferredQuery = React.useDeferredValue(query);
+  const matches = deferredQuery.trim()
+    ? caseSearch.search(deferredQuery).map((result) => result.item)
+    : [];
   return (
     <>
       <PageHead
         eyebrow="DUKUNGAN KEPUTUSAN / PENCOCOKAN TEKS"
         title="Pencari stack"
-        description="Tulis kebutuhan proyek. Hasil diurutkan berdasarkan kecocokan kata pada 28 skenario riset, bukan skor kualitas teknologi."
+        description="Tulis kebutuhan proyek. Hasil diurutkan berdasarkan kemiripan teks pada 28 skenario riset, bukan skor kualitas teknologi."
       />
       <Card className="finder-input">
         <label htmlFor="project-query">Apa yang sedang Anda bangun?</label>
@@ -1442,7 +1508,7 @@ function Finder() {
       {query.trim() ? (
         <div className="finder-results">
           <h2>{matches.length} skenario cocok</h2>
-          {matches.slice(0, 8).map(({ case: c }) => (
+          {matches.slice(0, 8).map((c) => (
             <Card key={c.id}>
               <span className="section-kicker">
                 {c.id} / {c.stackId}
@@ -1473,8 +1539,10 @@ function Finder() {
 }
 
 function Builder() {
+  const [params, setParams] = useSearchParams();
   const [chosen, setChosen] = useStored<string[]>("atlas-builder", []);
   const [name, setName] = useState("Stack saya");
+  const [shareStatus, setShareStatus] = useState("");
   const [stacks, setStacks] = useStored<{ name: string; ids: string[] }[]>(
     "atlas-stacks",
     [],
@@ -1482,6 +1550,28 @@ function Builder() {
   const selected = chosen
     .map((id) => technologies.find((t) => t.id === id)!)
     .filter(Boolean);
+  const appliedShared = React.useRef(false);
+  useEffect(() => {
+    if (appliedShared.current) return;
+    appliedShared.current = true;
+    const shared = params.get("ids");
+    if (shared)
+      setChosen(validStackIds(shared, new Set(technologies.map((t) => t.id))));
+  }, [params, setChosen]);
+  const updateChosen = (ids: string[]) => {
+    const valid = validStackIds(
+      ids.join(","),
+      new Set(technologies.map((t) => t.id)),
+    );
+    setChosen(valid);
+    setParams(valid.length ? { ids: valid.join(",") } : {}, { replace: true });
+  };
+  const shareURL = `${window.location.origin}${window.location.pathname}#/builder?ids=${encodeURIComponent(chosen.join(","))}`;
+  const referencedPairs = compatibility.filter((row) =>
+    selected.some((item) =>
+      row.pair.toLowerCase().includes(item.name.toLowerCase()),
+    ),
+  );
   return (
     <>
       <PageHead
@@ -1503,7 +1593,7 @@ function Builder() {
             className="wide-select"
             value=""
             onChange={(e) => {
-              if (e.target.value) setChosen([...chosen, e.target.value]);
+              if (e.target.value) updateChosen([...chosen, e.target.value]);
             }}
           >
             <option value="">Pilih teknologi...</option>
@@ -1530,7 +1620,7 @@ function Builder() {
                 <button
                   className="icon-btn"
                   aria-label={`Hapus ${t.name}`}
-                  onClick={() => setChosen(chosen.filter((x) => x !== t.id))}
+                  onClick={() => updateChosen(chosen.filter((x) => x !== t.id))}
                 >
                   <X size={17} />
                 </button>
@@ -1569,7 +1659,197 @@ function Builder() {
             Kompatibilitas belum diverifikasi. Periksa dokumentasi resmi sebelum
             implementasi.
           </div>
+          {selected.length > 0 && (
+            <div className="builder-actions">
+              <button
+                className="outline-btn"
+                onClick={() =>
+                  download(
+                    "fullstackatlas-stack.json",
+                    JSON.stringify(
+                      {
+                        name: name.trim(),
+                        ids: chosen,
+                        status: "unverified-combination",
+                      },
+                      null,
+                      2,
+                    ),
+                    "application/json",
+                  )
+                }
+              >
+                Ekspor JSON
+              </button>
+              <button
+                className="outline-btn"
+                onClick={() =>
+                  download(
+                    "fullstackatlas-stack.md",
+                    stackMarkdown(name.trim(), selected),
+                    "text/markdown",
+                  )
+                }
+              >
+                Ekspor Markdown
+              </button>
+              <button
+                className="outline-btn"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(shareURL);
+                    setShareStatus("Tautan disalin.");
+                  } catch {
+                    setShareStatus("Salin tautan dari kolom di bawah.");
+                  }
+                }}
+              >
+                Salin tautan
+              </button>
+              <input
+                className="text-input"
+                aria-label="Tautan stack"
+                readOnly
+                value={shareURL}
+              />
+              <span role="status">{shareStatus}</span>
+            </div>
+          )}
         </Card>
+      </div>
+      {selected.length > 0 && (
+        <Card className="builder-evidence">
+          <h2>Jejak kompatibilitas dalam riset</h2>
+          <p>
+            Baris berikut menyebut salah satu pilihan Anda. Penyebutan ini tidak
+            membuktikan bahwa seluruh stack kompatibel.
+          </p>
+          {referencedPairs.map((row) => (
+            <p key={row.id}>
+              <b>
+                {row.id} · {row.pair}
+              </b>
+              <br />
+              {row.classification}
+            </p>
+          ))}
+          {!referencedPairs.length && (
+            <p>
+              Tidak ada relasi eksplisit untuk pilihan ini dalam data
+              terstruktur.
+            </p>
+          )}
+          <Link className="text-link" to="/kompatibilitas">
+            Buka matriks kompatibilitas <ArrowRight size={15} />
+          </Link>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function StackComparison() {
+  const [savedStacks] = useStored<{ name: string; ids: string[] }[]>(
+    "atlas-stacks",
+    [],
+  );
+  const [selected, setSelected] = useStored<string[]>(
+    "atlas-stack-compare",
+    [],
+  );
+  const options = [
+    ...cases.map((item) => ({
+      key: `case:${item.id}`,
+      label: `${item.id} · ${item.title}`,
+      kind: "Skenario riset",
+      profiles: "Tidak dirinci sebagai ID teknologi terpisah",
+      needs: item.problem,
+      evidence: item.solution,
+      source: item.stackId,
+    })),
+    ...savedStacks.map((item, index) => ({
+      key: `saved:${index}`,
+      label: item.name,
+      kind: "Pilihan pribadi",
+      profiles:
+        item.ids
+          .map((id) => technologies.find((tech) => tech.id === id)?.name)
+          .filter(Boolean)
+          .join(", ") || "Tidak ada profil yang dikenali",
+      needs: "Tidak dicatat",
+      evidence: "Tidak ada penilaian independen untuk kombinasi ini.",
+      source: item.ids.join(", "),
+    })),
+  ];
+  const active = selected
+    .map((key) => options.find((item) => item.key === key))
+    .filter(Boolean);
+  return (
+    <>
+      <PageHead
+        eyebrow="DUKUNGAN KEPUTUSAN / BANDINGKAN STACK"
+        title="Bandingkan stack"
+        description="Bandingkan dua skenario riset atau stack pribadi. Informasi yang tidak tersedia dalam sumber tetap ditandai tidak diketahui."
+      />
+      <Card>
+        <div className="stack-select-grid">
+          {[0, 1].map((index) => (
+            <label className="select-label" key={index}>
+              Stack {index + 1}
+              <select
+                className="wide-select"
+                value={selected[index] || ""}
+                onChange={(event) => {
+                  const next = [...selected];
+                  next[index] = event.target.value;
+                  setSelected(next.slice(0, 2));
+                }}
+              >
+                <option value="">Pilih stack...</option>
+                {options.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </Card>
+      <div className="stack-compare-grid">
+        {active.map(
+          (item) =>
+            item && (
+              <Card key={item.key}>
+                <span className="section-kicker">{item.kind}</span>
+                <h2>{item.label}</h2>
+                <dl className="stack-facts">
+                  <dt>ID sumber / pilihan</dt>
+                  <dd>{item.source || "Tidak tersedia"}</dd>
+                  <dt>Profil</dt>
+                  <dd>{item.profiles}</dd>
+                  <dt>Kebutuhan</dt>
+                  <dd>{item.needs}</dd>
+                  <dt>Biaya dan benchmark sebanding</dt>
+                  <dd>Tidak tersedia untuk stack ini</dd>
+                  <dt>Kompatibilitas seluruh stack</dt>
+                  <dd>Belum diverifikasi</dd>
+                </dl>
+                <h3>Catatan yang tersedia</h3>
+                <p className="evidence-text">{splitEvidence(item.evidence)}</p>
+              </Card>
+            ),
+        )}
+      </div>
+      {!active.length && (
+        <Empty
+          title="Pilih stack"
+          detail="Pilih hingga dua skenario atau stack pribadi untuk melihat catatannya berdampingan."
+        />
+      )}
+      <div className="source-banner">
+        <ShieldCheck size={18} /> Tidak ada pemenang otomatis: kebutuhan, bukti,
+        dan kondisi operasi perlu dinilai secara terpisah.
       </div>
     </>
   );
@@ -1586,12 +1866,47 @@ function Saved() {
     "atlas-comparisons",
     [],
   );
+  const [recent, setRecent] = useStored<string[]>("atlas-recent", []);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const workspaceKeys = [
+    "atlas-bookmarks",
+    "atlas-saved-cases",
+    "atlas-stacks",
+    "atlas-comparisons",
+    "atlas-recent",
+    "atlas-roadmap",
+    "atlas-builder",
+    "atlas-stack-compare",
+    "atlas-sidebar",
+    "atlas-dark",
+  ];
+  const exportWorkspace = () => {
+    const entries: Record<string, unknown> = {};
+    for (const key of workspaceKeys) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw !== null) entries[key] = JSON.parse(raw);
+      } catch {
+        /* Skip malformed or unavailable local data. */
+      }
+    }
+    download(
+      "fullstackatlas-workspace.json",
+      JSON.stringify({ version: 1, entries }, null, 2),
+      "application/json",
+    );
+  };
   return (
     <>
       <PageHead
         eyebrow="RUANG KERJA PRIBADI"
         title="Tersimpan"
         description="Bookmark dan konfigurasi disimpan hanya di browser ini."
+        action={
+          <button className="outline-btn" onClick={exportWorkspace}>
+            <Download size={16} /> Ekspor data pribadi
+          </button>
+        }
       />
       <div className="saved-grid">
         <Card>
@@ -1627,7 +1942,7 @@ function Saved() {
             return (
               c && (
                 <div className="saved-item" key={id}>
-                  <span>{c.title}</span>
+                  <Link to={`/kasus?case=${c.id}`}>{c.title}</Link>
                   <button
                     onClick={() => setSaved(saved.filter((x) => x !== id))}
                     aria-label={`Hapus ${c.title}`}
@@ -1693,17 +2008,115 @@ function Saved() {
             <p className="muted">Belum ada perbandingan tersimpan.</p>
           )}
         </Card>
+        <Card>
+          <h2>
+            Baru dilihat <span>{recent.length}</span>
+          </h2>
+          {recent.map((id) => {
+            const item = technologies.find((tech) => tech.id === id);
+            return (
+              item && (
+                <div className="saved-item" key={id}>
+                  <Link to={`/teknologi/${id}`}>{item.name}</Link>
+                </div>
+              )
+            );
+          })}
+          {!recent.length && (
+            <p className="muted">Belum ada profil yang dilihat.</p>
+          )}
+          {recent.length > 0 && (
+            <button className="outline-btn" onClick={() => setRecent([])}>
+              Bersihkan riwayat
+            </button>
+          )}
+        </Card>
       </div>
+      <Card className="workspace-data-card">
+        <h2>Kelola data di browser ini</h2>
+        <p>
+          Ekspor menyimpan pilihan Anda sebagai JSON. Menghapus data juga
+          mengatur ulang kemajuan belajar dan preferensi tampilan.
+        </p>
+        <button
+          className="outline-btn"
+          onClick={() => {
+            if (!confirmClear) {
+              setConfirmClear(true);
+              return;
+            }
+            for (const key of workspaceKeys) localStorage.removeItem(key);
+            window.location.reload();
+          }}
+        >
+          {confirmClear
+            ? "Ya, hapus semua data lokal"
+            : "Hapus semua data lokal"}
+        </button>
+        {confirmClear && (
+          <button
+            className="outline-btn"
+            onClick={() => setConfirmClear(false)}
+          >
+            Batal
+          </button>
+        )}
+      </Card>
     </>
   );
 }
 
 function References() {
   const [query, setQuery] = useState("");
-  const text = data.report as string;
+  const [params, setParams] = useSearchParams();
+  const [sourceDocument, setSourceDocument] = useState<SourceReport | null>(
+    null,
+  );
+  const [loadError, setLoadError] = useState(false);
+  const loadSource = React.useCallback(() => {
+    import("./data/source-report.json")
+      .then((module) => setSourceDocument(module.default as SourceReport))
+      .catch(() => setLoadError(true));
+  }, []);
+  useEffect(loadSource, [loadSource]);
+  if (!sourceDocument) {
+    return (
+      <>
+        <PageHead
+          eyebrow="PERPUSTAKAAN / DOKUMEN PRIMER"
+          title="Referensi riset"
+          description="Memuat teks laporan asli…"
+        />
+        {loadError ? (
+          <Card>
+            <p>Gagal memuat laporan. Periksa koneksi lalu coba lagi.</p>
+            <button
+              className="outline-btn"
+              onClick={() => {
+                setLoadError(false);
+                loadSource();
+              }}
+            >
+              Coba lagi
+            </button>
+          </Card>
+        ) : (
+          <Empty title="Memuat laporan" detail="Teks riset sedang dibuka." />
+        )}
+      </>
+    );
+  }
+  const text = sourceDocument.report;
+  const sections = sourceDocument.reportSections;
+  const selectedSection = sections.find(
+    (section) => section.id === params.get("section"),
+  );
   const index = query.trim()
     ? text.toLowerCase().indexOf(query.toLowerCase())
     : -1;
+  const matchingSection = sections.find(
+    (section) => index >= section.start && index < section.end,
+  );
   return (
     <>
       <PageHead
@@ -1749,16 +2162,60 @@ function References() {
           </label>
           {query &&
             (index >= 0 ? (
-              <p className="search-excerpt">
-                …{text.slice(Math.max(0, index - 190), index)}
-                <mark>{text.slice(index, index + query.length)}</mark>
-                {text.slice(index + query.length, index + query.length + 350)}…
-              </p>
+              <>
+                <p className="search-excerpt">
+                  …{text.slice(Math.max(0, index - 190), index)}
+                  <mark>{text.slice(index, index + query.length)}</mark>
+                  {text.slice(index + query.length, index + query.length + 350)}
+                  …
+                </p>
+                {matchingSection && (
+                  <button
+                    className="outline-btn"
+                    onClick={() => setParams({ section: matchingSection.id })}
+                  >
+                    Buka {matchingSection.title}
+                  </button>
+                )}
+              </>
             ) : (
               <p className="muted">Frasa tidak ditemukan.</p>
             ))}
         </Card>
       </div>
+      <Card className="research-sections">
+        <span className="section-kicker">12 BAGIAN / TEKS ASLI</span>
+        <h2>Jelajahi bagian laporan</h2>
+        <label className="select-label" htmlFor="research-section">
+          Pilih bagian
+        </label>
+        <select
+          id="research-section"
+          className="wide-select"
+          value={selectedSection?.id || ""}
+          onChange={(event) =>
+            setParams(event.target.value ? { section: event.target.value } : {})
+          }
+        >
+          <option value="">Pilih bagian...</option>
+          {sections.map((section) => (
+            <option key={section.id} value={section.id}>
+              {section.id} · {section.title}
+            </option>
+          ))}
+        </select>
+        {selectedSection && (
+          <article className="research-section-text">
+            <h3>{selectedSection.title}</h3>
+            <p>{selectedSection.text}</p>
+            <small>
+              {selectedSection.id} · karakter{" "}
+              {selectedSection.start.toLocaleString("id-ID")}–
+              {selectedSection.end.toLocaleString("id-ID")}
+            </small>
+          </article>
+        )}
+      </Card>
       <Card>
         <span className="section-kicker">INTEGRITAS DATA</span>
         <h2>Catatan pembacaan</h2>
@@ -1806,6 +2263,14 @@ function Methodology() {
             Benchmark dengan kondisi berbeda tidak dirangking. Pencari stack
             mencocokkan teks kasus, bukan menilai teknologi. Periksa sumber
             resmi, batasan, dan kebutuhan tim sebelum mengambil keputusan.
+          </p>
+        </Card>
+        <Card>
+          <span className="section-kicker">04 / VERSI</span>
+          <h2>FullstackAtlas v{appVersion}</h2>
+          <p>
+            Rilis dengan cakupan data terbatas sesuai laporan yang tersedia.
+            Perubahan versi dan batas verifikasi dicatat dalam riwayat rilis.
           </p>
         </Card>
       </div>

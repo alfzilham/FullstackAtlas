@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import data from "./data/research.json";
+import sourceReport from "./data/source-report.json";
+import { researchSchema, sourceReportSchema } from "./lib/researchSchema";
 
 describe("generated research coverage", () => {
+  it("matches the typed research schema", () => {
+    expect(researchSchema.safeParse(data).success).toBe(true);
+    expect(sourceReportSchema.safeParse(sourceReport).success).toBe(true);
+  });
   it("keeps unique source identifiers and complete case range", () => {
     expect(new Set(data.technologies.map((item) => item.id)).size).toBe(21);
     expect(data.benchmarks.map((item) => item.id)).toEqual(
@@ -30,15 +36,27 @@ describe("generated research coverage", () => {
 
   it("preserves each extracted evidence span in the original report", () => {
     for (const item of data.technologies)
-      expect(data.report).toContain(item.evidence);
+      expect(sourceReport.report).toContain(item.evidence);
     for (const item of data.benchmarks)
-      expect(data.report).toContain(item.evidence);
-    for (const item of data.cases) expect(data.report).toContain(item.solution);
+      expect(sourceReport.report).toContain(item.evidence);
+    for (const item of data.cases)
+      expect(sourceReport.report).toContain(item.solution);
     for (const item of data.compatibility)
-      expect(data.report).toContain(
+      expect(sourceReport.report).toContain(
         item.pair + item.classification + item.evidence,
       );
     for (const item of data.roadmap)
-      expect(data.report).toContain(item.evidence);
+      expect(sourceReport.report).toContain(item.evidence);
+  });
+
+  it("partitions the entire research report without dropping characters", () => {
+    expect(sourceReport.reportSections).toHaveLength(12);
+    expect(
+      sourceReport.reportSections.map((section) => section.text).join(""),
+    ).toBe(sourceReport.report);
+    for (const section of sourceReport.reportSections)
+      expect(sourceReport.report.slice(section.start, section.end)).toBe(
+        section.text,
+      );
   });
 });
