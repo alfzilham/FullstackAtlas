@@ -7,6 +7,7 @@
 - Provide 21 technology profiles, 7 benchmark groups, 13 compatibility records, 28 cases, 6 cost scenarios, and 4 roadmap phases sourced from the report.
 - Add technology and stack comparisons, a stack builder, source-based cost components, text-based stack finding, shareable links, and local workspace exports.
 - Add accessibility, responsive, data integrity, security audit, and production-preview checks to the GitHub Pages workflow.
+- Style WebKit scrollbars, checkboxes, dialogs, dropdowns, and expandable source notes to match the application; keep keyboard and screen-reader behavior.
 
 ### Data limits
 
